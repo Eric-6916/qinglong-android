@@ -18,7 +18,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
 data class DashboardUiState(
-    val loading: Boolean = true,
+    val loading: Boolean = false,
     val refreshing: Boolean = false,
     val overview: DashboardOverview? = null,
     val runtime: DashboardRuntime? = null,
@@ -45,7 +45,9 @@ class DashboardViewModel(private val repo: QinglongRepository) : ViewModel() {
     }
 
     fun load() {
-        val first = state.overview == null
+        if (state.loading || state.refreshing) return
+        val first = state.overview == null && state.runtime == null &&
+            state.system == null && state.trend.isEmpty()
         state = state.copy(loading = first, refreshing = !first)
         viewModelScope.launch {
             // 四路并行，单路失败只降级对应卡片

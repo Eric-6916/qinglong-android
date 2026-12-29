@@ -5,6 +5,8 @@ import com.qinglong.panel.data.model.ConfigFile
 import com.qinglong.panel.data.model.ConfigInfo
 import com.qinglong.panel.data.model.ConfigSavePayload
 import com.qinglong.panel.data.model.Cron
+import com.qinglong.panel.data.model.CronView
+import com.qinglong.panel.data.model.NewCronView
 import com.qinglong.panel.data.model.CronPayload
 import com.qinglong.panel.data.model.DashboardOverview
 import com.qinglong.panel.data.model.DashboardRuntime
@@ -75,11 +77,18 @@ interface QinglongApi {
     suspend fun trend(@Query("days") days: Int = 7): ApiResponse<List<TrendPoint>>
 
     // ------------------------------------------------------------ 定时任务
+    @GET("crons/views")
+    suspend fun cronViews(): ApiResponse<List<CronView>>
+
+    @POST("crons/views")
+    suspend fun createView(@Body body: NewCronView): ApiResponse<CronView>
+
     @GET("crons")
     suspend fun crons(
         @Query("searchValue") searchValue: String?,
         @Query("page") page: Int,
         @Query("size") size: Int,
+        @Query("queryString") queryString: String? = null,
     ): ApiResponse<PagedData<Cron>>
 
     @POST("crons")

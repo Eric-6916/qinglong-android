@@ -10,6 +10,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.lifecycle.ViewModelProvider
 import com.qinglong.panel.data.model.ScriptFile
 import com.qinglong.panel.data.repository.QinglongRepository
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.text.Collator
 import java.util.Locale
@@ -33,6 +34,8 @@ class ScriptViewModel(private val repo: QinglongRepository) : ViewModel() {
     var state by mutableStateOf(ScriptListState())
         private set
 
+    private var loadJob: Job? = null
+
     init {
         load()
     }
@@ -41,8 +44,15 @@ class ScriptViewModel(private val repo: QinglongRepository) : ViewModel() {
 
     /** 加载指定目录（空串=根目录） */
     fun load(path: String = state.currentPath) {
-        state = state.copy(currentPath = path, loading = true, error = null)
-        viewModelScope.launch {
+        loadJob?.cancel()
+        val sameDirectory = state.currentPath == path
+        state = state.copy(
+            currentPath = path,
+            entries = if (sameDirectory) state.entries else emptyList(),
+            loading = true,
+            error = null,
+        )
+        loadJob = viewModelScope.launch {
             repo.scripts(path.ifBlank { null }).fold(
                 onSuccess = { raw ->
                     state = state.copy(
@@ -79,10 +89,6 @@ class ScriptViewModel(private val repo: QinglongRepository) : ViewModel() {
 
     fun onSearchChange(q: String) {
         state = state.copy(searchQuery = q)
-    }
-
-    fun clearSearch() {
-        state = state.copy(searchQuery = "")
     }
 
     fun consumeMessage() {

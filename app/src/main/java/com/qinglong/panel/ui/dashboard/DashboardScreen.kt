@@ -1,5 +1,6 @@
 package com.qinglong.panel.ui.dashboard
 
+import com.qinglong.panel.ui.util.formatAverageTime
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,6 +12,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -47,7 +52,6 @@ import com.qinglong.panel.ui.component.BentoStatCard
 import com.qinglong.panel.ui.component.GlassCard
 import com.qinglong.panel.ui.component.InfoRow
 import com.qinglong.panel.ui.component.LoadingBox
-import com.qinglong.panel.ui.component.StatusPill
 import com.qinglong.panel.ui.theme.LocalAuroraColors
 import com.qinglong.panel.ui.util.formatElapsed
 import com.qinglong.panel.ui.util.formatLoadAvg
@@ -75,8 +79,12 @@ fun DashboardScreen(
                 title = { Text("仪表盘") },
                 colors = auroraTopAppBarColors(),
                 actions = {
-                    IconButton(onClick = vm::load) {
-                        Icon(Icons.Filled.Refresh, contentDescription = "刷新")
+                    IconButton(onClick = vm::load, enabled = !state.loading && !state.refreshing) {
+                        if (state.refreshing) {
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Filled.Refresh, contentDescription = "刷新")
+                        }
                     }
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Filled.Settings, contentDescription = "设置")
@@ -92,6 +100,9 @@ fun DashboardScreen(
         Column(
             modifier = Modifier
                 .padding(padding)
+                .fillMaxWidth()
+                .wrapContentWidth()
+                .widthIn(max = 760.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 4.dp),
         ) {
@@ -129,30 +140,42 @@ fun DashboardScreen(
 
             // ---- Row 1：今日运行（span 4）----
             state.overview?.let { o ->
-                GlassCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "今日运行",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        if (o.enabled > 0) StatusPill("${o.enabled} 个启用", LocalAuroraColors.current.status.running)
+                Column(
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xFF07534F), Color(0xFF126C61))))
+                        .padding(20.dp),
+                ) {
+                    Text("今日执行次数", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "${o.todayRuns}",
+                        style = MaterialTheme.typography.displaySmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    LinearProgressIndicator(
+                        progress = {
+                            val completed = o.todaySuccess.toFloat() + o.todayFail
+                            if (completed > 0) o.todaySuccess / completed else 0f
+                        },
+                        color = Color(0xFF82F1CD),
+                        trackColor = if (o.todayFail > 0) Color(0xFFFFB5A5) else Color.White.copy(alpha = 0.2f),
+                        modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp)),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("成功 ${o.todaySuccess}", color = Color.White)
+                        Text("失败 ${o.todayFail}", color = Color.White)
                     }
-                    Spacer(Modifier.height(14.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
+                }
+                Spacer(Modifier.height(12.dp))
+                GlassCard {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                         StatItem("总任务", "${o.total}")
                         StatItem("已启用", "${o.enabled}", LocalAuroraColors.current.status.running)
                         StatItem("已禁用", "${o.disabled}")
-                        StatItem("运行次数", "${o.todayRuns}")
                     }
-                    Spacer(Modifier.height(14.dp))
-                    InfoRow("成功 / 失败", "${o.todaySuccess} / ${o.todayFail}")
-                    InfoRow("成功率", "${o.successRate}%")
-                    InfoRow("平均耗时", "${o.avgTime} ms")
                 }
             }
 
@@ -214,8 +237,8 @@ fun DashboardScreen(
                     Spacer(Modifier.width(12.dp))
                     BentoStatCard(
                         title = "平均耗时",
-                        value = "${o.avgTime}",
-                        unit = "ms",
+                        value = formatAverageTime(o.avgTime),
+                        valueStyle = MaterialTheme.typography.titleMedium,
                         icon = Icons.Filled.Timer,
                         modifier = Modifier.weight(1f),
                     )
@@ -327,12 +350,17 @@ private fun RunningTaskRow(task: RunningTask) {
 
 @Composable
 private fun SystemCard(s: DashboardSystem) {
-    val memPercent = s.memUsagePercent.toFloatOrNull() ?: 0f
+    val memPercent = s.memUsagePercent.trim().removeSuffix("%").toFloatOrNull()
+        ?.takeIf { it.isFinite() }?.coerceIn(0f, 100f)
     InfoRow("系统", s.platform)
     InfoRow("运行时长", formatUptime(s.uptime))
     InfoRow("CPU 负载", formatLoadAvg(s.loadAvg))
     InfoRow("核心数", "${s.cpus}")
     Spacer(Modifier.height(8.dp))
+    if (memPercent == null) {
+        InfoRow("内存", "暂无数据")
+        return
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = "内存 ${memPercent.toInt()}%",
@@ -354,8 +382,7 @@ private fun TrendChart(points: List<TrendPoint>) {
     val max = (points.maxOfOrNull { it.total } ?: 0).coerceAtLeast(1)
     Row(
         modifier = Modifier
-            .fillMaxWidth()
-            .height(120.dp),
+            .fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Bottom,
     ) {

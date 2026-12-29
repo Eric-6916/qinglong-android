@@ -20,12 +20,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -37,7 +35,6 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -63,6 +60,7 @@ import com.qinglong.panel.data.model.Cron
 import com.qinglong.panel.di.AppContainer
 import com.qinglong.panel.ui.component.auroraTopAppBarColors
 import com.qinglong.panel.ui.component.EmptyHint
+import com.qinglong.panel.ui.component.ListSearchField
 import com.qinglong.panel.ui.component.LoadingBox
 import com.qinglong.panel.ui.component.StateBox
 import com.qinglong.panel.ui.component.StatusPill
@@ -78,6 +76,7 @@ fun CronListScreen(
 ) {
     val vm: CronViewModel = viewModel(factory = CronViewModel.factory(container.repository))
     val state = vm.state
+    val visible = remember(state.items, state.label, state.subscription) { state.filteredItems() }
 
     // 从新增/编辑子页面返回时自动刷新：列表 VM 随返回栈存活，init 不会重跑，
     // 过去必须切换一次底部页签才能看到新数据。repeatOnLifecycle 在生命周期
@@ -85,7 +84,7 @@ fun CronListScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            vm.load()
+            vm.refresh()
         }
     }
 
@@ -107,7 +106,7 @@ fun CronListScreen(
                 actions = {
                     if (state.items.isNotEmpty()) {
                         Text(
-                            text = "共 ${state.items.size} 个",
+                            text = "共 ${visible.size} 个",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(end = 12.dp),
@@ -130,38 +129,34 @@ fun CronListScreen(
         },
     ) { padding ->
         Column(modifier = Modifier.padding(padding)) {
-            OutlinedTextField(
-                value = state.query,
-                onValueChange = vm::onQueryChange,
-                placeholder = { Text("搜索名称 / 命令") },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (state.query.isNotEmpty()) {
-                        IconButton(onClick = vm::clearQuery) {
-                            Icon(Icons.Filled.Close, contentDescription = "清空")
-                        }
-                    }
-                },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            CronViewBar(state, vm)
+            ListSearchField(
+                query = state.query,
+                onChange = vm::onQueryChange,
+                hint = "搜索名称 / 命令",
+                refreshing = state.refreshing,
+                error = state.error?.takeIf { state.items.isNotEmpty() },
+                onRetry = { vm.load() },
             )
 
             when {
                 state.loading -> LoadingBox()
                 state.error != null && state.items.isEmpty() ->
                     StateBox(message = state.error, onRetry = { vm.load() })
-                state.items.isEmpty() -> EmptyHint("暂无任务，点击右下角新建")
+                visible.isEmpty() -> EmptyHint(
+                    if (state.query.isBlank() && state.label == null && state.subscription == null &&
+                        state.activeView == null) "暂无任务，点击右下角新建" else "没有匹配的任务"
+                )
                 else -> LazyColumn(
                     contentPadding = PaddingValues(
                         start = 14.dp, end = 14.dp, top = 4.dp, bottom = 96.dp,
                     ),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    items(state.items, key = { it.id }) { cron ->
+                    items(visible, key = { it.id }) { cron ->
                         CronCard(
                             cron = cron,
+                            subscription = cron.subId?.takeIf { it > 0 }?.let(state::subscriptionName),
                             busy = state.actionInFlight,
                             onClick = { onEditCron(cron.id) },
                             onRun = { vm.run(listOf(cron.id)) },
@@ -202,6 +197,7 @@ fun CronListScreen(
 @Composable
 private fun CronCard(
     cron: Cron,
+    subscription: String?,
     busy: Boolean,
     onClick: () -> Unit,
     onRun: () -> Unit,
@@ -318,6 +314,11 @@ private fun CronCard(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            val tags = cron.labels.orEmpty().map { "#$it" } + listOfNotNull(subscription?.let { "订阅 · $it" })
+            if (tags.isNotEmpty()) {
+                Text(tags.joinToString("   "), modifier = Modifier.padding(top = 6.dp),
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
             if (cron.lastExecutionTime > 0 || cron.lastRunningTime > 0) {
                 Spacer(Modifier.height(6.dp))
                 Text(

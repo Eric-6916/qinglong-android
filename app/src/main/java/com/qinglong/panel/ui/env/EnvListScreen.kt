@@ -24,10 +24,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -38,7 +36,6 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -67,6 +64,7 @@ import com.qinglong.panel.di.AppContainer
 import com.qinglong.panel.ui.component.auroraTopAppBarColors
 import com.qinglong.panel.ui.component.ConfirmDialog
 import com.qinglong.panel.ui.component.EmptyHint
+import com.qinglong.panel.ui.component.ListSearchField
 import com.qinglong.panel.ui.component.LoadingBox
 import com.qinglong.panel.ui.component.StateBox
 import com.qinglong.panel.ui.component.StatusPill
@@ -149,22 +147,13 @@ fun EnvListScreen(
         },
     ) { padding ->
         Column(modifier = Modifier.padding(padding)) {
-            OutlinedTextField(
-                value = state.searchQuery,
-                onValueChange = vm::onSearchChange,
-                placeholder = { Text("搜索名称 / 值 / 备注") },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (state.searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { vm.onSearchChange("") }) {
-                            Icon(Icons.Filled.Close, contentDescription = "清空")
-                        }
-                    }
-                },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            ListSearchField(
+                query = state.searchQuery,
+                onChange = vm::onSearchChange,
+                hint = "搜索名称 / 值 / 备注",
+                refreshing = state.refreshing,
+                error = state.error?.takeIf { state.items.isNotEmpty() },
+                onRetry = { vm.load() },
             )
 
             when {

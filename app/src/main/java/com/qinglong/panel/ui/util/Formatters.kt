@@ -72,3 +72,14 @@ fun formatLoadAvg(list: List<Double>): String =
 
 /** 趋势图日期 "2024-06-01" → "06-01" */
 fun trendLabel(date: String): String = date.takeLast(5)
+
+fun formatAverageTime(ms: Long): String {
+    if (ms < 0) return "—"
+    if (ms in 1..999) return "不足1秒"
+    val seconds = ms / 1000
+    return buildString {
+        if (seconds >= 3600) append("${seconds / 3600}小时")
+        if (seconds >= 60) append("${seconds / 60 % 60}分")
+        append("${seconds % 60}秒")
+    }
+}

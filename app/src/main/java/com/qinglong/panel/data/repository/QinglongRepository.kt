@@ -10,6 +10,8 @@ import com.qinglong.panel.data.model.ApiResponse
 import com.qinglong.panel.data.model.ConfigFile
 import com.qinglong.panel.data.model.ConfigSavePayload
 import com.qinglong.panel.data.model.Cron
+import com.qinglong.panel.data.model.CronView
+import com.qinglong.panel.data.model.NewCronView
 import com.qinglong.panel.data.model.CronPayload
 import com.qinglong.panel.data.model.DependencePayload
 import com.qinglong.panel.data.model.DashboardOverview
@@ -418,86 +420,89 @@ class QinglongRepository(
     }
 
     // ------------------------------------------------------------ 仪表盘
-
     suspend fun overview(): Result<DashboardOverview> =
-        runCatching { dataCall { it.overview() } }
+        requestResult { dataCall { it.overview() } }
 
     suspend fun runtime(): Result<DashboardRuntime> =
-        runCatching { dataCall { it.runtime() } }
+        requestResult { dataCall { it.runtime() } }
 
     suspend fun dashboardSystem(): Result<DashboardSystem> =
-        runCatching { dataCall { it.dashboardSystem() } }
+        requestResult { dataCall { it.dashboardSystem() } }
 
     suspend fun trend(days: Int = 7): Result<List<TrendPoint>> =
-        runCatching { dataCall { it.trend(days) } ?: emptyList() }
+        requestResult { dataCall { it.trend(days) } ?: emptyList() }
 
     // ------------------------------------------------------------ 定时任务
 
-    suspend fun crons(searchValue: String?, page: Int, size: Int): Result<PagedData<Cron>> =
-        runCatching { dataCall { it.crons(searchValue, page, size) } }
+    suspend fun cronViews() = requestResult { dataCall { it.cronViews() } }
+
+    suspend fun createView(view: NewCronView) = requestResult { dataCall { it.createView(view) } }
+
+    suspend fun crons(searchValue: String?, page: Int, size: Int, queryString: String? = null): Result<PagedData<Cron>> =
+        requestResult { dataCall { it.crons(searchValue, page, size, queryString) } }
 
     suspend fun createCron(payload: CronPayload): Result<Unit> =
-        runCatching { unitCall { it.createCron(payload) } }
+        requestResult { unitCall { it.createCron(payload) } }
 
     suspend fun updateCron(payload: CronPayload): Result<Unit> =
-        runCatching { unitCall { it.updateCron(payload) } }
+        requestResult { unitCall { it.updateCron(payload) } }
 
     suspend fun deleteCrons(ids: List<Long>): Result<Unit> =
-        runCatching { unitCall { it.deleteCrons(ids) } }
+        requestResult { unitCall { it.deleteCrons(ids) } }
 
     suspend fun runCrons(ids: List<Long>): Result<Unit> =
-        runCatching { unitCall { it.runCrons(ids) } }
+        requestResult { unitCall { it.runCrons(ids) } }
 
     suspend fun stopCrons(ids: List<Long>): Result<Unit> =
-        runCatching { unitCall { it.stopCrons(ids) } }
+        requestResult { unitCall { it.stopCrons(ids) } }
 
     suspend fun enableCrons(ids: List<Long>): Result<Unit> =
-        runCatching { unitCall { it.enableCrons(ids) } }
+        requestResult { unitCall { it.enableCrons(ids) } }
 
     suspend fun disableCrons(ids: List<Long>): Result<Unit> =
-        runCatching { unitCall { it.disableCrons(ids) } }
+        requestResult { unitCall { it.disableCrons(ids) } }
 
     /** 任务日志；data 为空时返回空串而非报错 */
     suspend fun cronLog(id: Long, tail: Boolean = true, limit: Int = 262144): Result<LogChunk> =
-        runCatching {
+        requestResult {
             rawCall { it.cronLog(id, tail, limit) }
         }
 
     // ------------------------------------------------------------ 环境变量
 
     suspend fun envs(searchValue: String? = null): Result<List<Env>> =
-        runCatching { dataCall { it.envs(searchValue) } ?: emptyList() }
+        requestResult { dataCall { it.envs(searchValue) } ?: emptyList() }
 
     suspend fun createEnv(name: String, value: String, remarks: String?): Result<Unit> =
-        runCatching {
+        requestResult {
             unitCall { it.createEnvs(listOf(EnvPayload(name = name.trim(), value = value.trim(), remarks = remarks?.trim()?.ifBlank { null }))) }
         }
 
     suspend fun updateEnv(id: Long, name: String, value: String, remarks: String?): Result<Unit> =
-        runCatching {
+        requestResult {
             unitCall { it.updateEnv(EnvPayload(id = id, name = name.trim(), value = value.trim(), remarks = remarks?.trim()?.ifBlank { null })) }
         }
 
     suspend fun deleteEnvs(ids: List<Long>): Result<Unit> =
-        runCatching { unitCall { it.deleteEnvs(ids) } }
+        requestResult { unitCall { it.deleteEnvs(ids) } }
 
     suspend fun enableEnvs(ids: List<Long>): Result<Unit> =
-        runCatching { unitCall { it.enableEnvs(ids) } }
+        requestResult { unitCall { it.enableEnvs(ids) } }
 
     suspend fun disableEnvs(ids: List<Long>): Result<Unit> =
-        runCatching { unitCall { it.disableEnvs(ids) } }
+        requestResult { unitCall { it.disableEnvs(ids) } }
 
     suspend fun pinEnvs(ids: List<Long>): Result<Unit> =
-        runCatching { unitCall { it.pinEnvs(ids) } }
+        requestResult { unitCall { it.pinEnvs(ids) } }
 
     suspend fun unpinEnvs(ids: List<Long>): Result<Unit> =
-        runCatching { unitCall { it.unpinEnvs(ids) } }
+        requestResult { unitCall { it.unpinEnvs(ids) } }
 
     suspend fun moveEnv(id: Long, fromIndex: Int, toIndex: Int): Result<Unit> =
-        runCatching { unitCall { it.moveEnv(id, MovePayload(fromIndex, toIndex)) } }
+        requestResult { unitCall { it.moveEnv(id, MovePayload(fromIndex, toIndex)) } }
 
     /** 上传环境变量 JSON 文件 */
-    suspend fun uploadEnvFile(fileName: String, bytes: ByteArray): Result<Unit> = runCatching {
+    suspend fun uploadEnvFile(fileName: String, bytes: ByteArray): Result<Unit> = requestResult {
         tokenManager.validToken()
         val part = MultipartBody.Part.createFormData(
             "env", fileName,
@@ -519,14 +524,14 @@ class QinglongRepository(
     // ------------------------------------------------------------ 脚本管理
 
     suspend fun scripts(path: String? = null): Result<List<ScriptFile>> =
-        runCatching { dataCall { it.scripts(path) } ?: emptyList() }
+        requestResult { dataCall { it.scripts(path) } ?: emptyList() }
 
     suspend fun scriptDetail(path: String?, file: String): Result<String> =
-        runCatching { dataCall { it.scriptDetail(path, file) } }
+        requestResult { dataCall { it.scriptDetail(path, file) } }
 
     /** 纯内容上传（无文件流） */
     suspend fun uploadScriptContent(fileName: String, path: String, content: String, directory: String?): Result<Unit> =
-        runCatching {
+        requestResult {
             tokenManager.validToken()
             val response = try {
                 api.uploadScript(
@@ -549,7 +554,7 @@ class QinglongRepository(
 
     /** 文件流上传（本地文件路径场景） */
     suspend fun uploadScriptFile(fileName: String, path: String, bytes: ByteArray, directory: String?): Result<Unit> =
-        runCatching {
+        requestResult {
             tokenManager.validToken()
             val filePart = MultipartBody.Part.createFormData(
                 "file", fileName,
@@ -575,59 +580,59 @@ class QinglongRepository(
         }
 
     suspend fun saveScript(filename: String, path: String?, content: String): Result<Unit> =
-        runCatching { unitCall { it.saveScript(ScriptSavePayload(filename, path, content)) } }
+        requestResult { unitCall { it.saveScript(ScriptSavePayload(filename, path, content)) } }
 
     suspend fun deleteScript(filename: String, path: String?, type: String?): Result<Unit> =
-        runCatching { unitCall { it.deleteScript(ScriptDeletePayload(filename, path, type)) } }
+        requestResult { unitCall { it.deleteScript(ScriptDeletePayload(filename, path, type)) } }
 
     suspend fun runScript(filename: String, path: String?): Result<Unit> =
-        runCatching { unitCall { it.runScript(ScriptRunPayload(filename, path)) } }
+        requestResult { unitCall { it.runScript(ScriptRunPayload(filename, path)) } }
 
     suspend fun stopScript(filename: String, path: String?, pid: Long?): Result<Unit> =
-        runCatching { unitCall { it.stopScript(ScriptStopPayload(filename, path, pid)) } }
+        requestResult { unitCall { it.stopScript(ScriptStopPayload(filename, path, pid)) } }
 
     suspend fun renameScript(filename: String, path: String?, newFilename: String): Result<Unit> =
-        runCatching { unitCall { it.renameScript(ScriptRenamePayload(filename, path, newFilename)) } }
+        requestResult { unitCall { it.renameScript(ScriptRenamePayload(filename, path, newFilename)) } }
 
     // ------------------------------------------------------------ 订阅管理
 
     suspend fun subscriptions(searchValue: String? = null): Result<List<Subscription>> =
-        runCatching { dataCall { it.subscriptions(searchValue) } ?: emptyList() }
+        requestResult { dataCall { it.subscriptions(searchValue) } ?: emptyList() }
 
     suspend fun createSubscription(payload: SubscriptionPayload): Result<Unit> =
-        runCatching { unitCall { it.createSubscription(payload) } }
+        requestResult { unitCall { it.createSubscription(payload) } }
 
     suspend fun updateSubscription(payload: SubscriptionPayload): Result<Unit> =
-        runCatching { unitCall { it.updateSubscription(payload) } }
+        requestResult { unitCall { it.updateSubscription(payload) } }
 
     suspend fun deleteSubscriptions(ids: List<Long>, force: Boolean = false): Result<Unit> =
-        runCatching { unitCall { it.deleteSubscriptions(ids, force) } }
+        requestResult { unitCall { it.deleteSubscriptions(ids, force) } }
 
     suspend fun runSubscriptions(ids: List<Long>): Result<Unit> =
-        runCatching { unitCall { it.runSubscriptions(ids) } }
+        requestResult { unitCall { it.runSubscriptions(ids) } }
 
     suspend fun stopSubscriptions(ids: List<Long>): Result<Unit> =
-        runCatching { unitCall { it.stopSubscriptions(ids) } }
+        requestResult { unitCall { it.stopSubscriptions(ids) } }
 
     suspend fun enableSubscriptions(ids: List<Long>): Result<Unit> =
-        runCatching { unitCall { it.enableSubscriptions(ids) } }
+        requestResult { unitCall { it.enableSubscriptions(ids) } }
 
     suspend fun disableSubscriptions(ids: List<Long>): Result<Unit> =
-        runCatching { unitCall { it.disableSubscriptions(ids) } }
+        requestResult { unitCall { it.disableSubscriptions(ids) } }
 
     suspend fun subscriptionLog(id: Long, tail: Boolean = true, limit: Int = 262144): Result<LogChunk> =
-        runCatching { rawCall { it.subscriptionLog(id, tail, limit) } }
+        requestResult { rawCall { it.subscriptionLog(id, tail, limit) } }
 
     suspend fun subscriptionLogFiles(id: Long): Result<List<SubLogFile>> =
-        runCatching { dataCall { it.subscriptionLogFiles(id) } ?: emptyList() }
+        requestResult { dataCall { it.subscriptionLogFiles(id) } ?: emptyList() }
 
     // ------------------------------------------------------------ 依赖管理
 
     suspend fun dependencies(searchValue: String? = null): Result<List<Dependence>> =
-        runCatching { dataCall { it.dependencies(searchValue, null) } ?: emptyList() }
+        requestResult { dataCall { it.dependencies(searchValue, null) } ?: emptyList() }
 
     /** 安装依赖（同名多行按行拆分） */
-    suspend fun installDependencies(names: String, type: Int): Result<Unit> = runCatching {
+    suspend fun installDependencies(names: String, type: Int): Result<Unit> = requestResult {
         val list = names.split("\n", ",", "，")
             .map { it.trim() }
             .filter { it.isNotEmpty() }
@@ -637,58 +642,58 @@ class QinglongRepository(
     }
 
     suspend fun deleteDependencies(ids: List<Long>, force: Boolean = false): Result<Unit> =
-        runCatching {
+        requestResult {
             if (force) unitCall { it.forceDeleteDependencies(ids) }
             else unitCall { it.deleteDependencies(ids) }
         }
 
     suspend fun reinstallDependencies(ids: List<Long>): Result<Unit> =
-        runCatching { unitCall { it.reinstallDependencies(ids) } }
+        requestResult { unitCall { it.reinstallDependencies(ids) } }
 
     suspend fun cancelDependencies(ids: List<Long>): Result<Unit> =
-        runCatching { unitCall { it.cancelDependencies(ids) } }
+        requestResult { unitCall { it.cancelDependencies(ids) } }
 
     // ------------------------------------------------------------ 配置文件
 
     suspend fun configFiles(): Result<List<ConfigFile>> =
-        runCatching { dataCall { it.configFiles() } ?: emptyList() }
+        requestResult { dataCall { it.configFiles() } ?: emptyList() }
 
     suspend fun configDetail(path: String): Result<String> =
-        runCatching { dataCall { it.configDetail(path) } }
+        requestResult { dataCall { it.configDetail(path) } }
 
     suspend fun saveConfig(name: String, content: String): Result<Unit> =
-        runCatching { unitCall { it.saveConfig(ConfigSavePayload(name, content)) } }
+        requestResult { unitCall { it.saveConfig(ConfigSavePayload(name, content)) } }
 
     // ------------------------------------------------------------ 日志管理
 
     suspend fun logs(): Result<List<ScriptFile>> =
-        runCatching { dataCall { it.logs() } ?: emptyList() }
+        requestResult { dataCall { it.logs() } ?: emptyList() }
 
     suspend fun logDetail(path: String?, file: String): Result<LogChunk> =
-        runCatching { rawCall { it.logDetail(path, file) } }
+        requestResult { rawCall { it.logDetail(path, file) } }
 
     suspend fun deleteLog(filename: String, path: String?, type: String?): Result<Unit> =
-        runCatching { unitCall { it.deleteLog(ScriptDeletePayload(filename, path, type)) } }
+        requestResult { unitCall { it.deleteLog(ScriptDeletePayload(filename, path, type)) } }
 
     // ------------------------------------------------------------ 系统
 
     suspend fun systemInfo(): Result<SystemInfo> =
-        runCatching { dataCall { it.systemInfo() } }
+        requestResult { dataCall { it.systemInfo() } }
 
     suspend fun systemConfig(): Result<SystemConfig> =
-        runCatching { dataCall { it.systemConfig() } }
+        requestResult { dataCall { it.systemConfig() } }
 
     suspend fun updateLogRemoveFrequency(value: Long): Result<Unit> =
-        runCatching { unitCall { it.updateLogRemoveFrequency(LogRemoveFrequencyPayload(value)) } }
+        requestResult { unitCall { it.updateLogRemoveFrequency(LogRemoveFrequencyPayload(value)) } }
 
     suspend fun updateCronConcurrency(value: Long): Result<Unit> =
-        runCatching { unitCall { it.updateCronConcurrency(CronConcurrencyPayload(value)) } }
+        requestResult { unitCall { it.updateCronConcurrency(CronConcurrencyPayload(value)) } }
 
     /**
      * 依赖代理。青龙的坑：value 为空时执行 fs.rm(dependenceProxy.sh) 且没有 force，
      * 文件本就不存在时抛 ENOENT → HTTP 500。此时语义上「已经是空」，不当失败上报。
      */
-    suspend fun updateDependenceProxy(value: String): Result<Unit> = runCatching {
+    suspend fun updateDependenceProxy(value: String): Result<Unit> = requestResult {
         try {
             unitCall { it.updateDependenceProxy(DependenceProxyPayload(value)) }
         } catch (e: ApiException) {
@@ -699,22 +704,22 @@ class QinglongRepository(
 
     /** node / linux 镜像为空 body 流式响应：rawCall + use{} 只校验状态并释放连接 */
     suspend fun updateNodeMirror(value: String): Result<Unit> =
-        runCatching { rawCall { it.updateNodeMirror(NodeMirrorPayload(value)) }.use { } }
+        requestResult { rawCall { it.updateNodeMirror(NodeMirrorPayload(value)) }.use { } }
 
     suspend fun updatePythonMirror(value: String): Result<Unit> =
-        runCatching { unitCall { it.updatePythonMirror(PythonMirrorPayload(value)) } }
+        requestResult { unitCall { it.updatePythonMirror(PythonMirrorPayload(value)) } }
 
     suspend fun updateLinuxMirror(value: String): Result<Unit> =
-        runCatching { rawCall { it.updateLinuxMirror(LinuxMirrorPayload(value)) }.use { } }
+        requestResult { rawCall { it.updateLinuxMirror(LinuxMirrorPayload(value)) }.use { } }
 
     suspend fun updatePanelTitle(value: String): Result<Unit> =
-        runCatching { unitCall { it.updatePanelTitle(PanelTitlePayload(value)) } }
+        requestResult { unitCall { it.updatePanelTitle(PanelTitlePayload(value)) } }
 
     suspend fun notify(title: String, content: String): Result<Unit> =
-        runCatching { unitCall { it.notify(NotifyPayload(title, content)) } }
+        requestResult { unitCall { it.notify(NotifyPayload(title, content)) } }
 
     /** 系统日志为纯文本流，限制大小后一次性读取 */
-    suspend fun systemLog(limit: Int = 524288): Result<String> = runCatching {
+    suspend fun systemLog(limit: Int = 524288): Result<String> = requestResult {
         rawCall { it.systemLog(limit) }.string()
     }
 
@@ -748,3 +753,14 @@ class QinglongRepository(
         }
     }
 }
+
+
+// 搜索或切换页面时，取消的请求不能向旧界面回写失败状态。
+private inline fun <T> requestResult(block: () -> T): Result<T> =
+    try {
+        Result.success(block())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }

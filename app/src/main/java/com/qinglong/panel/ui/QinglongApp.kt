@@ -3,6 +3,10 @@ package com.qinglong.panel.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -38,7 +42,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -114,13 +117,19 @@ fun QinglongApp(container: AppContainer) {
             }
         }
     }
+    fun resetSessionNavigation(route: String) {
+        // 清除非活动标签保存的页面，避免切换面板后恢复旧服务器的数据。
+        bottomTabs.forEach { navController.clearBackStack(it.route) }
+        navController.navigate(route) {
+            popUpTo(0) { inclusive = true }
+            launchSingleTop = true
+        }
+    }
+
     LaunchedEffect(sessionExpired) {
         if (sessionExpired) {
             // 先跳转再提示：snackbar 由外层 Scaffold 持有，导航后仍可正常展示
-            navController.navigate(Routes.SETUP) {
-                popUpTo(0) { inclusive = true }
-                launchSingleTop = true
-            }
+            resetSessionNavigation(Routes.SETUP)
             snackbarHostState.showSnackbar("登录已过期，请重新连接")
             sessionExpired = false
         }
@@ -152,7 +161,11 @@ fun QinglongApp(container: AppContainer) {
                         if (aurora.isDark) Color.Transparent else Color(0x1A0F172A)
                     Box(
                         modifier = Modifier
-                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .wrapContentWidth()
+                            .widthIn(max = 600.dp)
                             .fillMaxWidth()
                             .shadow(
                                 8.dp,
@@ -165,6 +178,7 @@ fun QinglongApp(container: AppContainer) {
                             .border(1.dp, aurora.glassStroke, RoundedCornerShape(28.dp)),
                     ) {
                         NavigationBar(
+                            windowInsets = WindowInsets(0, 0, 0, 0),
                             containerColor = Color.Transparent,
                             tonalElevation = 0.dp,
                         ) {
@@ -174,7 +188,7 @@ fun QinglongApp(container: AppContainer) {
                                     onClick = {
                                         if (currentRoute != tab.route) {
                                             navController.navigate(tab.route) {
-                                                popUpTo(navController.graph.findStartDestination().id) {
+                                                popUpTo(Routes.HOME) {
                                                     saveState = true
                                                 }
                                                 launchSingleTop = true
@@ -182,7 +196,7 @@ fun QinglongApp(container: AppContainer) {
                                             }
                                         }
                                     },
-                                    icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                    icon = { Icon(tab.icon, contentDescription = null) },
                                     label = { Text(tab.label) },
                                     // 显式配色：选中 teal（主色血统）+ primary@12% 指示胶囊，
                                     // 未选中 onSurfaceVariant；避免 M3 默认淡紫指示器
@@ -223,10 +237,7 @@ fun QinglongApp(container: AppContainer) {
                     container = container,
                     addMode = true,
                     onConnected = {
-                        navController.navigate(Routes.HOME) {
-                            popUpTo(0) { inclusive = true }
-                            launchSingleTop = true
-                        }
+                        resetSessionNavigation(Routes.HOME)
                     },
                 )
             }
@@ -277,19 +288,13 @@ fun QinglongApp(container: AppContainer) {
                 SettingsScreen(
                     container = container,
                     onLogout = {
-                        navController.navigate(Routes.SETUP) {
-                            popUpTo(0) { inclusive = true }
-                            launchSingleTop = true
-                        }
+                        resetSessionNavigation(Routes.SETUP)
                     },
                     onReconfigure = {
                         // 清空本地全部面板配置与凭据，回到配置向导重新录入
                         scope.launch {
                             container.resetAll()
-                            navController.navigate(Routes.SETUP) {
-                                popUpTo(0) { inclusive = true }
-                                launchSingleTop = true
-                            }
+                            resetSessionNavigation(Routes.SETUP)
                         }
                     },
                     onOpenPanels = { navController.navigate(Routes.PANELS) },
@@ -308,10 +313,7 @@ fun QinglongApp(container: AppContainer) {
                     onAddPanel = { navController.navigate(Routes.SETUP_ADD) },
                     onSwitched = {
                         // 切换成功：重置整个返回栈回首页，各页面按新面板重新加载数据
-                        navController.navigate(Routes.HOME) {
-                            popUpTo(0) { inclusive = true }
-                            launchSingleTop = true
-                        }
+                        resetSessionNavigation(Routes.HOME)
                     },
                 )
             }

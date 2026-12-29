@@ -23,8 +23,8 @@ android {
         applicationId = "com.qinglong.panel"
         minSdk = 24
         targetSdk = 35
-        versionCode = 13
-        versionName = "1.2.4"
+        versionCode = 16
+        versionName = "1.2.7"
     }
 
     signingConfigs {

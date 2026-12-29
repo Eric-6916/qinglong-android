@@ -1,5 +1,7 @@
 package com.qinglong.panel.data.model
 
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
 import com.google.gson.annotations.SerializedName
 
 /** 青龙统一响应信封：{ code, message, data } */
@@ -351,4 +353,27 @@ data class LoginData(
     val lastaddr: String? = null,
     val lastlogon: String? = null,
     val platform: String? = null,
+)
+
+data class CronView(
+    val id: Long,
+    val name: String,
+    val isDisabled: Int = 0,
+    val filters: List<JsonObject>? = null,
+    val sorts: List<JsonObject>? = null,
+    val filterRelation: String? = null,
+) {
+    fun queryString() = JsonObject().apply {
+        add("filters", JsonArray().apply { filters.orEmpty().forEach { add(it) } })
+        add("sorts", JsonArray().apply { sorts.orEmpty().forEach { add(it) } })
+        addProperty("filterRelation", filterRelation ?: "and")
+    }.toString()
+}
+
+data class ViewFilter(val property: String, val operation: String, val value: Any)
+
+data class NewCronView(
+    val name: String,
+    val filters: List<ViewFilter>,
+    val filterRelation: String = "and",
 )

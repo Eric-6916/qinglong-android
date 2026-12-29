@@ -19,18 +19,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -60,7 +57,6 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -69,6 +65,7 @@ import com.qinglong.panel.di.AppContainer
 import com.qinglong.panel.ui.component.auroraTopAppBarColors
 import com.qinglong.panel.ui.component.ConfirmDialog
 import com.qinglong.panel.ui.component.EmptyHint
+import com.qinglong.panel.ui.component.ListSearchField
 import com.qinglong.panel.ui.component.LoadingBox
 import com.qinglong.panel.ui.component.StateBox
 import com.qinglong.panel.ui.util.formatBytes
@@ -163,23 +160,13 @@ fun ScriptListScreen(
         },
     ) { padding ->
         Column(modifier = Modifier.padding(padding)) {
-            OutlinedTextField(
-                value = state.searchQuery,
-                onValueChange = vm::onSearchChange,
-                placeholder = { Text("搜索文件名") },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (state.searchQuery.isNotEmpty()) {
-                        IconButton(onClick = vm::clearSearch) {
-                            Icon(Icons.Filled.Close, contentDescription = "清空")
-                        }
-                    }
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            ListSearchField(
+                query = state.searchQuery,
+                onChange = vm::onSearchChange,
+                hint = "搜索文件名",
+                refreshing = state.loading && state.entries.isNotEmpty(),
+                error = state.error?.takeIf { state.entries.isNotEmpty() },
+                onRetry = { vm.load() },
             )
 
             // 本地过滤：按文件名包含关键字
@@ -188,7 +175,7 @@ fun ScriptListScreen(
                 state.entries.filter { it.title.lowercase().contains(q) }
 
             when {
-                state.loading -> LoadingBox()
+                state.loading && state.entries.isEmpty() -> LoadingBox()
                 state.error != null && state.entries.isEmpty() ->
                     StateBox(message = state.error, onRetry = { vm.load() })
                 visible.isEmpty() -> EmptyHint(

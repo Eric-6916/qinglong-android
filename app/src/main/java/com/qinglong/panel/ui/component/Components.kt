@@ -22,6 +22,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -39,11 +45,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -109,7 +117,7 @@ fun AuroraBackground(
 }
 
 // ============================================================
-// 玻璃卡片（半透明填充 + 描边 + 顶部高光）
+// 内容卡片（实色表面和细描边）
 // ============================================================
 @Composable
 fun GlassCard(
@@ -124,26 +132,11 @@ fun GlassCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .shadow(6.dp, shape, ambientColor = cardShadow, spotColor = cardShadow)
+            .shadow(3.dp, shape, ambientColor = cardShadow, spotColor = cardShadow)
             .clip(shape)
-            // 暗色：玻璃拟态依赖背后极光光晕；API < 31 无实时模糊时以近不透明底降级；
-            // 浅色：冷白垂直渐变（强→弱）营造玻璃层次（Glassmorphism 2.0）
-            .background(
-                if (aurora.isDark) SolidColor(aurora.surfaceSolid.copy(alpha = 0.92f))
-                else Brush.verticalGradient(listOf(aurora.glassFillStrong, aurora.glassFill))
-            )
+            .background(aurora.surfaceSolid)
             .border(1.dp, aurora.glassStroke, shape)
-            .drawBehind {
-                // 顶部高光（暗色 28% 白 / 浅色 6% 板岩 → 0）
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(aurora.glassHighlight, Color.Transparent),
-                        startY = 0f,
-                        endY = size.height * 0.45f,
-                    )
-                )
-            }
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(16.dp),
         content = content,
     )
@@ -158,6 +151,7 @@ fun BentoStatCard(
     value: String,
     modifier: Modifier = Modifier,
     unit: String? = null,
+    valueStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.headlineMedium,
     delta: String? = null,
     deltaUp: Boolean? = null,
     icon: ImageVector? = null,
@@ -191,7 +185,7 @@ fun BentoStatCard(
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 text = value,
-                style = MaterialTheme.typography.headlineMedium,
+                style = valueStyle,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             if (unit != null) {
@@ -242,7 +236,8 @@ fun SegmentedToggle(
                     .background(
                         if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
                     )
-                    .clickable { onSelect(index) }
+                    .selectable(selected = selected, role = Role.Tab) { onSelect(index) }
+                    .heightIn(min = 48.dp)
                     .padding(vertical = 9.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -271,27 +266,15 @@ fun PrimaryButton(
     enabled: Boolean = true,
     loading: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(50)
+    val colors = MaterialTheme.colorScheme
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp)
-            .shadow(
-                12.dp,
-                shape,
-                ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-            )
-            .clip(shape)
-            .background(
-                Brush.horizontalGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.primary,
-                        MaterialTheme.colorScheme.tertiary,
-                    )
-                )
-            )
-            .clickable(enabled = enabled && !loading, onClick = onClick),
+            .heightIn(min = 52.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .background(if (enabled || loading) colors.primary else colors.onSurface.copy(alpha = 0.12f))
+            .clickable(enabled = enabled && !loading, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         if (loading) {
@@ -304,7 +287,7 @@ fun PrimaryButton(
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onPrimary,
+                color = if (enabled) colors.onPrimary else colors.onSurfaceVariant,
             )
         }
     }
@@ -321,7 +304,7 @@ fun SecondaryButton(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp)
+            .heightIn(min = 52.dp)
             .clip(RoundedCornerShape(50))
             .background(aurora.glassFillStrong)
             .clickable(enabled = enabled, onClick = onClick),
@@ -367,7 +350,7 @@ fun DangerButton(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp)
+            .heightIn(min = 52.dp)
             .clip(RoundedCornerShape(50))
             .background(MaterialTheme.colorScheme.errorContainer)
             .clickable(enabled = enabled, onClick = onClick),
@@ -655,5 +638,50 @@ fun InfoRow(label: String, value: String, modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.End,
         )
+    }
+}
+
+@Composable
+fun ListSearchField(
+    query: String,
+    onChange: (String) -> Unit,
+    hint: String,
+    refreshing: Boolean = false,
+    error: String? = null,
+    onRetry: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = onChange,
+            placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { onChange("") }) {
+                        Icon(Icons.Filled.Close, contentDescription = "清空搜索")
+                    }
+                }
+            },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = colors.surface,
+                unfocusedContainerColor = colors.surface,
+                unfocusedBorderColor = colors.outlineVariant,
+            ),
+        )
+        if (refreshing) {
+            LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+        } else if (error != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("刷新失败，显示上次结果。$error", Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodySmall, color = colors.error)
+                TextButton(onClick = onRetry) { Text("重试") }
+            }
+        }
     }
 }

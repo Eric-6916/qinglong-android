@@ -49,8 +49,6 @@ data class AuroraColors(
     val glassFillStrong: Color,
     /** 玻璃描边（1dp，顶部高亮） */
     val glassStroke: Color,
-    /** 顶部高光渐变起点色（终点为透明） */
-    val glassHighlight: Color,
     /** 遮罩 */
     val scrim: Color,
     /** 不透明底（API < 31 降级用） */
@@ -73,7 +71,6 @@ val AuroraDarkColors = AuroraColors(
     glassFill = Color(0x0FFFFFFF),      // #FFFFFF @ 6%
     glassFillStrong = Color(0x1AFFFFFF), // #FFFFFF @ 10%
     glassStroke = Color(0x1FFFFFFF),     // #FFFFFF @ 12%
-    glassHighlight = Color(0x47FFFFFF),  // #FFFFFF @ 28% → 0%
     scrim = DarkScrim,
     surfaceSolid = DarkSurface,
     status = AuroraStatusColors(
@@ -98,7 +95,6 @@ val AuroraLightColors = AuroraColors(
     glassFill = Color(0xCCF6FAFB),       // 冷白 @ 80%
     glassFillStrong = Color(0xEEF8FAFC), // 冷白 @ 93%
     glassStroke = Color(0x1A0F172A),     // #0F172A @ 10%
-    glassHighlight = Color(0x0F0F172A),  // #0F172A @ 6% → 0%（浅色高光逻辑反转：压暗顶缘）
     scrim = LightScrim,
     surfaceSolid = LightSurface,
     status = AuroraStatusColors(

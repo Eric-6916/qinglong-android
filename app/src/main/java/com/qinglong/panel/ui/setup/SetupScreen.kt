@@ -48,7 +48,7 @@ import com.qinglong.panel.ui.component.SegmentedToggle
 import com.qinglong.panel.ui.component.imeAware
 import com.qinglong.panel.ui.theme.LocalAuroraColors
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.widthIn
 
 /**
  * 服务器配置向导（Aurora Glass）：极光背景 → 品牌 Hero → 玻璃表单卡 →
@@ -68,7 +68,6 @@ fun SetupScreen(
 ) {
     val vm: SetupViewModel = viewModel(factory = SetupViewModel.factory(container.repository, addMode))
     val state = vm.state
-    val aurora = LocalAuroraColors.current
 
     LaunchedEffect(Unit) { vm.prefill() }
     LaunchedEffect(state.connected) {
@@ -79,45 +78,41 @@ fun SetupScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .imePadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.height(48.dp))
-
-            // ---- Hero：玻璃徽标 + 品牌名 ----
-            Column(
-                modifier = Modifier
-                    .size(72.dp)
-                    .clip(CircleShape)
-                    .background(aurora.glassFillStrong),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+            Spacer(Modifier.height(28.dp))
+            Row(
+                modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
                     imageVector = Icons.Filled.Dashboard,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(34.dp),
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(56.dp)
+                        .clip(MaterialTheme.shapes.large)
+                        .background(MaterialTheme.colorScheme.primary)
+                        .padding(13.dp),
                 )
+                Spacer(Modifier.width(14.dp))
+                Column {
+                    Text("青龙管家", style = MaterialTheme.typography.headlineSmall)
+                    Text(
+                        when {
+                            state.twoFactor -> "输入验证码完成登录"
+                            addMode -> "添加新的青龙面板"
+                            else -> "连接你的青龙面板"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-            Spacer(Modifier.height(16.dp))
-            Text(
-                text = "青龙管家",
-                style = MaterialTheme.typography.displaySmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = if (addMode) "添加一个新的青龙面板" else "连接你的青龙面板",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(32.dp))
-
-            // ---- 玻璃表单卡 ----
-            GlassCard {
+            Spacer(Modifier.height(24.dp))
+            GlassCard(modifier = Modifier.widthIn(max = 520.dp)) {
                 if (!state.twoFactor) {
                     if (addMode) {
                         GlassTextField(
